@@ -191,13 +191,14 @@ class JsonToTsConverter {
       elementTypes.add(mergedType);
     }
 
-    if (elementTypes.size === 1) {
-      const single = [...elementTypes][0];
-      return `${this.wrapIfUnion(single)}[]`;
+    const typeArr = Array.from(elementTypes);
+
+    if (typeArr.length === 1) {
+      return `${this.wrapIfUnion(typeArr[0])}[]`;
     }
 
     // Heterogeneous array → union
-    const union = [...elementTypes].sort().join(" | ");
+    const union = typeArr.sort().join(" | ");
     return `(${union})[]`;
   }
 
@@ -247,11 +248,11 @@ class JsonToTsConverter {
     }
 
     // Second pass: mark fields not present in every object as optional
-    for (const [key, count] of keyCounts.entries()) {
+    keyCounts.forEach((count, key) => {
       if (count < totalCount) {
         fieldMap.get(key)!.optional = true;
       }
-    }
+    });
 
     this.interfaces.push({ name, fields: fieldMap });
     return name;
@@ -265,19 +266,19 @@ class JsonToTsConverter {
     const lines: string[] = [];
     lines.push(`interface ${entry.name} {`);
 
-    for (const [key, info] of entry.fields) {
+    entry.fields.forEach((info, key) => {
       const quoted = needsQuotes(key) ? `"${key}"` : key;
       const opt = info.optional ? "?" : "";
       const typeStr = this.renderFieldType(info);
       lines.push(`  ${quoted}${opt}: ${typeStr};`);
-    }
+    });
 
     lines.push("}");
     return lines.join("\n");
   }
 
   private renderFieldType(info: FieldInfo): string {
-    const types = [...info.types];
+    const types = Array.from(info.types);
 
     if (types.length === 1) return types[0];
 
@@ -285,7 +286,7 @@ class JsonToTsConverter {
     const nonNull = types.filter((t) => t !== "null").sort();
     const hasNull = types.includes("null");
 
-    const parts = [...nonNull, ...(hasNull ? ["null"] : [])];
+    const parts = nonNull.concat(hasNull ? ["null"] : []);
     return parts.join(" | ");
   }
 
